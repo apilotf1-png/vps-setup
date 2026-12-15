@@ -19,23 +19,7 @@ apt-get install -y curl cron ufw fail2ban python3-systemd sudo nano
 
 systemctl enable --now cron
 
-echo "=== [2/6] Отключение IPv6 и входящего пинга (ICMP) ==="
-rm -f /etc/sysctl.d/99-custom-hardening.conf
-[ -f /etc/sysctl.conf ] && sed -i 's/^\s*net\.ipv4\.icmp_echo_ignore_all/#&/' /etc/sysctl.conf
-
-cat <<EOF > /etc/sysctl.d/99-zzz-custom-hardening.conf
-# Отключение IPv6
-net.ipv6.conf.all.disable_ipv6 = 1
-net.ipv6.conf.default.disable_ipv6 = 1
-net.ipv6.conf.lo.disable_ipv6 = 1
-
-# Игнорирование входящих ping-запросов (ICMP echo-request)
-net.ipv4.icmp_echo_ignore_all = 1
-EOF
-
-sysctl --system
-
-echo "=== [3/6] Настройка и включение UFW ==="
+echo "=== [2/6] Настройка и включение UFW ==="
 sed -i 's/^IPV6=yes/IPV6=no/' /etc/default/ufw
 
 ufw default deny incoming
@@ -50,6 +34,26 @@ ufw allow 443/udp
 systemctl enable ufw
 ufw --force enable
 systemctl restart ufw
+
+echo "=== [3/6] Отключение IPv6 и входящего пинга (ICMP) ==="
+rm -f /etc/sysctl.d/99-custom-hardening.conf
+[ -f /etc/sysctl.conf ] && sed -i 's/^\s*net\.ipv4\.icmp_echo_ignore_all/#&/' /etc/sysctl.conf
+if [ -f /etc/ufw/sysctl.conf ]; then
+    sed -i '/icmp_echo_ignore_all/d' /etc/ufw/sysctl.conf
+    echo "net/ipv4/icmp_echo_ignore_all=1" >> /etc/ufw/sysctl.conf
+fi
+
+cat <<EOF > /etc/sysctl.d/99-zzz-custom-hardening.conf
+# Отключение IPv6
+net.ipv6.conf.all.disable_ipv6 = 1
+net.ipv6.conf.default.disable_ipv6 = 1
+net.ipv6.conf.lo.disable_ipv6 = 1
+
+# Игнорирование входящих ping-запросов (ICMP echo-request)
+net.ipv4.icmp_echo_ignore_all = 1
+EOF
+
+sysctl --system
 
 echo "=== [4/6] Настройка и запуск Fail2ban ==="
 cat <<EOF > /etc/fail2ban/jail.local
