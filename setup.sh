@@ -15,9 +15,13 @@ export DEBIAN_FRONTEND=noninteractive
 echo "=== [1/6] Обновление системы и установка базовых пакетов ==="
 apt-get update -y
 apt-get -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" upgrade -y
-apt-get install -y curl cron ufw fail2ban python3-systemd sudo nano
+apt-get install -y curl cron ufw fail2ban rsyslog sudo nano
 
 systemctl enable --now cron
+systemctl enable --now rsyslog
+logger -p auth.info "fail2ban init"
+sleep 1
+[ -f /var/log/auth.log ] || touch /var/log/auth.log
 
 echo "=== [2/6] Настройка и включение UFW ==="
 sed -i 's/^IPV6=yes/IPV6=no/' /etc/default/ufw
@@ -57,11 +61,15 @@ sysctl --system
 
 echo "=== [4/6] Настройка и запуск Fail2ban ==="
 cat <<EOF > /etc/fail2ban/jail.local
+[DEFAULT]
+banaction = ufw
+
 [sshd]
 enabled  = true
 port     = ssh
 filter   = sshd
-backend  = systemd
+logpath  = /var/log/auth.log
+backend  = auto
 maxretry = 3
 bantime  = 600
 findtime = 60
@@ -96,7 +104,7 @@ echo "=== [6/6] ИТОГОВАЯ ПРОВЕРКА КОНФИГУРАЦИИ СЕ�
 echo "=========================================================="
 
 echo -e "\n--- 1. Активные службы ---"
-for srv in cron ufw fail2ban; do
+for srv in cron ufw fail2ban rsyslog; do
   systemctl is-active --quiet "$srv" && echo "[OK] Служба $srv запущена" || echo "[ОШИБКА] Служба $srv не работает"
 done
 
