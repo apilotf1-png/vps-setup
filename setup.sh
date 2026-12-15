@@ -20,7 +20,10 @@ apt-get install -y curl cron ufw fail2ban python3-systemd sudo nano
 systemctl enable --now cron
 
 echo "=== [2/6] Отключение IPv6 и входящего пинга (ICMP) ==="
-cat <<EOF > /etc/sysctl.d/99-custom-hardening.conf
+rm -f /etc/sysctl.d/99-custom-hardening.conf
+[ -f /etc/sysctl.conf ] && sed -i 's/^\s*net\.ipv4\.icmp_echo_ignore_all/#&/' /etc/sysctl.conf
+
+cat <<EOF > /etc/sysctl.d/99-zzz-custom-hardening.conf
 # Отключение IPv6
 net.ipv6.conf.all.disable_ipv6 = 1
 net.ipv6.conf.default.disable_ipv6 = 1
@@ -44,7 +47,9 @@ ufw allow 80/tcp
 ufw allow 443/tcp
 ufw allow 443/udp
 
+systemctl enable ufw
 ufw --force enable
+systemctl restart ufw
 
 echo "=== [4/6] Настройка и запуск Fail2ban ==="
 cat <<EOF > /etc/fail2ban/jail.local
@@ -65,7 +70,8 @@ findtime = 12h
 maxretry = 5
 EOF
 
-systemctl enable --now fail2ban
+systemctl enable fail2ban
+systemctl restart fail2ban
 
 echo "=== [5/6] Добавление публичного SSH-ключа ==="
 if [[ "$SSH_PUB_KEY" =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-)[[:space:]] ]] && [[ "$SSH_PUB_KEY" != *"ВСТАВЬТЕ_СЮДА"* ]]; then
